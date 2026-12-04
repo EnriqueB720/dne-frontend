@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { ShieldCheck, X } from 'lucide-react';
 
-import { Box, Btn, Card, Chip, Flex, Notice, PageTitle, SectionTitle, SolvoNavBar, Text, TextAreaField, TextField, FieldLabel, inputStyle } from '@components';
+import { Box, Btn, Card, Chip, Flex, Notice, PageTitle, ReviewReplyForm, SectionTitle, SolvoNavBar, Text, TextAreaField, TextField, FieldLabel, inputStyle } from '@components';
 import { solvoColors } from '@constants';
 import {
   useCategoriesQuery,
@@ -13,7 +13,6 @@ import {
   useSaveMyServiceMutation,
   useSetMySupplierCategoriesMutation,
   useSetMySupplierSkillsMutation,
-  useRespondToReviewMutation,
   useSuggestMySupplierSkillsLazyQuery,
   useSupplierReviewsQuery,
   useUpdateMySupplierMutation,
@@ -39,6 +38,9 @@ const PROFILE_FIELDS = [
 type ProfileField = (typeof PROFILE_FIELDS)[number];
 
 const MAX_CATEGORIES = 5;
+
+/** sessionStorage key: "show the saved toast after this reload". */
+const SAVED_FLAG = 'solvo:business-saved';
 
 /**
  * The supplier's own page: everything the AI chat uses to find them
@@ -95,6 +97,19 @@ export default function MyBusinessPage() {
   React.useEffect(() => {
     if (s) hydrate(s);
   }, [s?.supplierId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // After a save the page reloads (see saveAll); show the confirmation once
+  // the fresh page is up.
+  React.useEffect(() => {
+    try {
+      if (sessionStorage.getItem(SAVED_FLAG)) {
+        sessionStorage.removeItem(SAVED_FLAG);
+        setSavedAt(Date.now());
+      }
+    } catch {
+      // storage unavailable (private mode): no toast, nothing else breaks
+    }
+  }, []);
 
   // The "saved" confirmation fades after a few seconds.
   React.useEffect(() => {
@@ -161,11 +176,17 @@ export default function MyBusinessPage() {
         await setCategories({ variables: { data: { categoryIds, primaryCategoryId: categoryIds[0] } } });
       }
       await setSkills({ variables: { skills } });
-      // Reload what the server stored (it normalizes provinces, skills, etc.)
-      // so the form shows exactly what was saved.
-      const fresh = await refetch();
-      if (fresh.data?.mySupplier) hydrate(fresh.data.mySupplier);
-      setSavedAt(Date.now());
+      // Full reload so every card (stats, services, reviews, the form) shows
+      // exactly what the server stored; the toast appears after the reload.
+      try {
+        sessionStorage.setItem(SAVED_FLAG, '1');
+        window.location.reload();
+        return;
+      } catch {
+        const fresh = await refetch();
+        if (fresh.data?.mySupplier) hydrate(fresh.data.mySupplier);
+        setSavedAt(Date.now());
+      }
     } catch (e: unknown) {
       setError(apiErrorMessage(e, t));
     } finally {
@@ -184,7 +205,7 @@ export default function MyBusinessPage() {
               {t('business.viewPublic')}
             </Btn>
             <Btn onClick={saveAll} disabled={saving}>
-              {saving ? t('common.saving') : savedAt ? t('common.saved') : t('business.saveAll')}
+              {saving ? t('common.saving') : t('business.saveAll')}
             </Btn>
           </Flex>
         }
@@ -281,7 +302,8 @@ export default function MyBusinessPage() {
                     setInfo(null);
                     // Send the form's unsaved text: the AI drafts from what is typed now.
                     const res = await suggestSkills({
-                      variables: { draft: { companyName: form.companyName, tagline: form.tagline, description: form.description } },
+                      // `lang` = the app language picked in the UI; specialties come back in it.
+                      variables: { draft: { companyName: form.companyName, tagline: form.tagline, description: form.description }, language: lang },
                     });
                     if (res.error) return setError(apiErrorMessage(res.error, t));
                     const merged = [...skills];
@@ -403,7 +425,7 @@ export default function MyBusinessPage() {
 
       <Flex justify="flex-end" marginTop="20px">
         <Btn onClick={saveAll} disabled={saving}>
-          {saving ? t('common.saving') : savedAt ? t('common.saved') : t('business.saveAll')}
+          {saving ? t('common.saving') : t('business.saveAll')}
         </Btn>
       </Flex>
     </Shell>
@@ -579,23 +601,6 @@ function ReviewReplyRow({
   review: { reviewId: number; rating: number; text?: string | null; reviewerName: string; supplierResponse?: string | null };
   onSaved: () => void;
 }) {
-  const { t } = useI18n();
-  const [respond, { loading }] = useRespondToReviewMutation();
-  const [text, setText] = React.useState(review.supplierResponse ?? '');
-  const [msg, setMsg] = React.useState<{ tone: 'error' | 'success'; text: string } | null>(null);
-
-  const save = async (value: string) => {
-    setMsg(null);
-    try {
-      await respond({ variables: { data: { reviewId: review.reviewId, text: value } } });
-      setText(value);
-      setMsg(value ? { tone: 'success', text: t('business.replySaved') } : null);
-      onSaved();
-    } catch (e: unknown) {
-      setMsg({ tone: 'error', text: apiErrorMessage(e, t) });
-    }
-  };
-
   return (
     <Box padding="12px" bg={solvoColors.bg} borderRadius="12px">
       <Text fontWeight={600} fontSize="sm" color={solvoColors.text}>
@@ -606,25 +611,7 @@ function ReviewReplyRow({
           {review.text}
         </Text>
       )}
-      <TextAreaField
-        label=""
-        placeholder={t('business.replyPlaceholder')}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        maxLength={1000}
-        style={{ minHeight: '60px' }}
-      />
-      {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
-      <Flex gap="8px">
-        <Btn onClick={() => save(text.trim())} disabled={loading || !text.trim()}>
-          {review.supplierResponse ? t('business.replyUpdate') : t('business.replySave')}
-        </Btn>
-        {review.supplierResponse && (
-          <Btn variant="secondary" onClick={() => save('')} disabled={loading}>
-            {t('business.replyRemove')}
-          </Btn>
-        )}
-      </Flex>
+      <ReviewReplyForm reviewId={review.reviewId} current={review.supplierResponse} onSaved={onSaved} />
     </Box>
   );
 }

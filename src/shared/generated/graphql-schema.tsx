@@ -466,6 +466,7 @@ export type QuerySearchSuppliersArgs = {
 
 export type QuerySuggestMySupplierSkillsArgs = {
   draft?: InputMaybe<SkillDraftInput>;
+  language?: InputMaybe<Scalars['String']['input']>;
 };
 
 
@@ -937,6 +938,7 @@ export type SetMySupplierSkillsMutation = { __typename?: 'Mutation', setMySuppli
 
 export type SuggestMySupplierSkillsQueryVariables = Exact<{
   draft?: InputMaybe<SkillDraftInput>;
+  language?: InputMaybe<Scalars['String']['input']>;
 }>;
 
 
@@ -2324,8 +2326,8 @@ export type SetMySupplierSkillsMutationHookResult = ReturnType<typeof useSetMySu
 export type SetMySupplierSkillsMutationResult = Apollo.MutationResult<SetMySupplierSkillsMutation>;
 export type SetMySupplierSkillsMutationOptions = Apollo.BaseMutationOptions<SetMySupplierSkillsMutation, SetMySupplierSkillsMutationVariables>;
 export const SuggestMySupplierSkillsDocument = gql`
-    query suggestMySupplierSkills($draft: SkillDraftInput) {
-  suggestMySupplierSkills(draft: $draft)
+    query suggestMySupplierSkills($draft: SkillDraftInput, $language: String) {
+  suggestMySupplierSkills(draft: $draft, language: $language)
 }
     `;
 
@@ -2342,6 +2344,7 @@ export const SuggestMySupplierSkillsDocument = gql`
  * const { data, loading, error } = useSuggestMySupplierSkillsQuery({
  *   variables: {
  *      draft: // value for 'draft'
+ *      language: // value for 'language'
  *   },
  * });
  */
