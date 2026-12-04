@@ -5,6 +5,7 @@ import { AuthShell, Box, Btn, Notice, SolvoNavBar, Text, TextField } from '@comp
 import { solvoColors, solvoFonts } from '@constants';
 import { useRequestPasswordResetMutation } from '@generated';
 import { useI18n } from '@/shared/i18n';
+import { apiErrorMessage } from '@/shared/lib/api-errors';
 
 export default function ForgotPasswordPage() {
   const { t } = useI18n();
@@ -24,7 +25,7 @@ export default function ForgotPasswordPage() {
       setResetUrl(res.data?.requestPasswordReset.resetUrl ?? null);
       setSent(true);
     } catch (err: any) {
-      setError(err?.message ?? t('common.error'));
+      setError(apiErrorMessage(err, t));
     }
   };
 

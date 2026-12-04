@@ -6,6 +6,7 @@ import { solvoColors } from '@constants';
 import { Language, useUpdateMeMutation } from '@generated';
 import AuthContext from '@/shared/contexts/auth.context';
 import { useI18n, type Lang } from '@/shared/i18n';
+import { apiErrorMessage } from '@/shared/lib/api-errors';
 
 /** Account settings: name, phone, language, sign out. */
 export default function AccountPage() {
@@ -50,7 +51,7 @@ export default function AccountPage() {
       await refreshUserToken();
       setMsg({ tone: 'success', text: t('common.saved') });
     } catch (e: any) {
-      setMsg({ tone: 'error', text: e?.message ?? t('common.error') });
+      setMsg({ tone: 'error', text: apiErrorMessage(e, t) });
     }
   };
 

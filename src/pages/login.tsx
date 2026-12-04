@@ -7,6 +7,10 @@ import { solvoColors, solvoFonts } from '@constants';
 import PasswordField from '@/shared/components/molecules/passwordField';
 import AuthContext from '@/shared/contexts/auth.context';
 import { useI18n } from '@/shared/i18n';
+import { apiErrorMessage } from '@/shared/lib/api-errors';
+import { safeNext, useRedirectIfSignedIn } from '@/shared/lib/auth-redirect';
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function LoginPage() {
   const router = useRouter();
@@ -15,14 +19,21 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const next = typeof router.query.next === 'string' && router.query.next.startsWith('/') ? router.query.next : '/';
+  const next = safeNext(router.query.next);
+  useRedirectIfSignedIn(next);
+  // NextAuth sends failed Google/GitHub sign-ins back here as ?error=…
+  const oauthError = typeof router.query.error === 'string' ? t('errors.oauthFailed') : null;
 
+  // Validated here (form has noValidate) so messages follow the app's
+  // language instead of the browser's.
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    const ok = await login({ credentials: { email, password } } as any);
-    if (ok) router.push(next);
-    else setError(t('auth.invalid'));
+    if (!EMAIL_RE.test(email.trim())) return setError(t('errors.emailInvalid'));
+    if (!password) return setError(t('errors.required'));
+    const result = await login({ credentials: { email: email.trim(), password } } as any);
+    if (result.ok) router.replace(next);
+    else setError(apiErrorMessage(result.error, t));
   };
 
   return (
@@ -38,15 +49,15 @@ export default function LoginPage() {
         <Text fontSize="sm" color={solvoColors.textMuted} marginBottom="22px">
           {t('auth.loginSub')}
         </Text>
-        <form onSubmit={submit}>
-          <TextField label={t('auth.email')} type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
-          <PasswordField label={t('auth.password')} value={password} onChange={setPassword} minLength={4} />
+        <form onSubmit={submit} noValidate>
+          <TextField label={t('auth.email')} type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
+          <PasswordField label={t('auth.password')} value={password} onChange={setPassword} />
           <Flex justify="flex-end" marginTop="-6px" marginBottom="14px">
             <Link href="/forgot-password" style={{ fontSize: '13px', color: solvoColors.brandText, textDecoration: 'none' }}>
               {t('auth.forgot')}
             </Link>
           </Flex>
-          {error && <Notice tone="error">{error}</Notice>}
+          {(error ?? oauthError) && <Notice tone="error">{error ?? oauthError}</Notice>}
           <Btn type="submit" disabled={isLoading} style={{ width: '100%', padding: '12px' }}>
             {isLoading ? t('common.loading') : t('auth.loginSubmit')}
           </Btn>
