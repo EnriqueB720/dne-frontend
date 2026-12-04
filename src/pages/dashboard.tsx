@@ -2,7 +2,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 
-import { Box, Btn, Card, ContactLinks, Flex, Notice, PageTitle, SolvoNavBar, Stars, Text } from '@components';
+import { Box, Btn, Card, ContactLinks, Flex, Notice, PageTitle, SolvoNavBar, Stars, SupplierAvatar, Text } from '@components';
 import { solvoColors, solvoFonts } from '@constants';
 import { useDismissReviewPromptMutation, useMySavedContactsQuery, useProvincesQuery } from '@generated';
 import AuthContext from '@/shared/contexts/auth.context';
@@ -89,6 +89,8 @@ export default function MyContactsPage() {
                 {contacts.map((c) => (
                   <Card key={c.supplierId} padding="16px 18px">
                     <Flex justify="space-between" align="flex-start" gap="12px" wrap="wrap">
+                      <Flex gap="12px" align="flex-start" minWidth={0}>
+                      <SupplierAvatar name={c.companyName} size={40} />
                       <Box minWidth={0}>
                         <Link href={`/providers/${c.supplierId}`} style={{ textDecoration: 'none' }}>
                           <Text fontWeight={700} color={solvoColors.text} fontSize="16px">
@@ -108,6 +110,7 @@ export default function MyContactsPage() {
                           </Flex>
                         )}
                       </Box>
+                      </Flex>
                       <Flex gap="6px">
                         <Btn variant="secondary" style={{ padding: '7px 12px' }} onClick={() => setOpen(open === c.supplierId ? null : c.supplierId)}>
                           {t('card.contact')}

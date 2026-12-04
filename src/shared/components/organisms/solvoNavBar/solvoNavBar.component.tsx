@@ -1,7 +1,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { Menu, UserRound } from 'lucide-react';
+import { LogOut, Menu, UserRound } from 'lucide-react';
 
 import { Box, Flex, Text } from '@atoms';
 import { solvoColors, solvoFonts } from '@constants';
@@ -22,19 +22,20 @@ export interface SolvoNavBarProps {
 /**
  * Top bar on every page. Links depend on who is signed in:
  *  guest → Chat · Sign in · Create account
- *  customer → Chat · My contacts · My account
- *  supplier → Chat · My business · My account
+ *  customer → Chat · My contacts · My account · Sign out
+ *  supplier → Chat · My contacts · My business · My account · Sign out
  *  admin → + Admin
  * The ES/EN switch is always visible.
  */
 const SolvoNavBar: React.FC<SolvoNavBarProps> = ({ onNewChat, onGoHome, hideLogo = false, onMenuClick }) => {
   const router = useRouter();
-  const { user, isAuthenticated } = React.useContext(AuthContext);
+  const { user, isAuthenticated, logout } = React.useContext(AuthContext);
   const { t, lang, setLang } = useI18n();
 
   const links: Array<{ href: string; label: string }> = [{ href: '/', label: t('nav.chat') }];
   if (isAuthenticated && user) {
-    if (user.isCustomer) links.push({ href: '/dashboard', label: t('nav.myContacts') });
+    // Suppliers contact other businesses too, so they get the list as well.
+    if (user.isCustomer || user.isSupplier) links.push({ href: '/dashboard', label: t('nav.myContacts') });
     if (user.isSupplier) links.push({ href: '/provider', label: t('nav.myBusiness') });
     if (user.isAdmin) links.push({ href: '/admin', label: t('nav.admin') });
   }
@@ -125,11 +126,40 @@ const SolvoNavBar: React.FC<SolvoNavBarProps> = ({ onNewChat, onGoHome, hideLogo
           </Flex>
           <ColorModeToggle size="34px" />
           {isAuthenticated && user ? (
-            <Link href="/profile" title={t('nav.account')} style={{ display: 'flex', alignItems: 'center', gap: '6px', textDecoration: 'none' }}>
-              <Flex width="34px" height="34px" borderRadius="full" bg={solvoColors.brandSoft} color={solvoColors.brandText} align="center" justify="center" fontWeight={700} fontSize="14px">
-                {(user.name ?? '?').slice(0, 1).toUpperCase() || <UserRound size={16} />}
-              </Flex>
-            </Link>
+            <Flex align="center" gap="6px">
+              <Link href="/profile" title={t('nav.account')} style={{ display: 'flex', alignItems: 'center', gap: '6px', textDecoration: 'none' }}>
+                <Flex width="34px" height="34px" borderRadius="full" bg={solvoColors.brandSoft} color={solvoColors.brandText} align="center" justify="center" fontWeight={700} fontSize="14px">
+                  {(user.name ?? '?').slice(0, 1).toUpperCase() || <UserRound size={16} />}
+                </Flex>
+              </Link>
+              {/* Sign out lives in the bar (it used to be only on /profile). */}
+              <button
+                onClick={async () => {
+                  await logout();
+                  router.push('/');
+                }}
+                title={t('common.signOut')}
+                aria-label={t('common.signOut')}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '7px 10px',
+                  borderRadius: '10px',
+                  border: `1px solid ${solvoColors.border}`,
+                  background: solvoColors.surface,
+                  color: solvoColors.text,
+                  fontSize: '13px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                <LogOut size={15} />
+                <Box as="span" display={{ base: 'none', md: 'inline' }}>
+                  {t('common.signOut')}
+                </Box>
+              </button>
+            </Flex>
           ) : (
             <Flex gap="6px" align="center">
               <Link href={`/login?next=${encodeURIComponent(router.asPath)}`} style={{ ...linkStyle(false), color: solvoColors.text }}>
