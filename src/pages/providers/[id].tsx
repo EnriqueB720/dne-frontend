@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { MapPin, ShieldCheck } from 'lucide-react';
 
-import { Box, Btn, Card, Chip, ContactLinks, Flex, Notice, SectionTitle, SolvoNavBar, StarInput, Stars, Text, inputStyle } from '@components';
+import { Box, Btn, Card, Chip, ContactLinks, Flex, Notice, SectionTitle, SolvoNavBar, StarInput, Stars, SupplierAvatar, Text, inputStyle } from '@components';
 import { solvoColors, solvoFonts, solvoShadows } from '@constants';
 import { useDeleteReviewMutation, useSaveReviewMutation, useSupplierQuery, useSupplierReviewsQuery } from '@generated';
 import AuthContext from '@/shared/contexts/auth.context';
@@ -101,6 +101,7 @@ export default function SupplierProfilePage() {
           <Flex direction="column" gap="20px">
             <Box>
               <Flex align="center" gap="8px" wrap="wrap">
+                <SupplierAvatar name={s.companyName} size={56} radius="16px" />
                 <Text fontFamily={solvoFonts.display} fontSize={{ base: '28px', md: '36px' }} fontWeight={700} color={solvoColors.text} letterSpacing="-0.02em">
                   {s.companyName}
                 </Text>
@@ -258,6 +259,16 @@ export default function SupplierProfilePage() {
                           {r.text}
                         </Text>
                       )}
+                      {r.supplierResponse && (
+                        <Box marginTop="8px" marginLeft="12px" padding="8px 12px" borderLeft="3px solid" borderColor={solvoColors.brandBorder} bg={solvoColors.bg} borderRadius="0 10px 10px 0">
+                          <Text fontSize="12px" fontWeight={700} color={solvoColors.brandText}>
+                            {t('profile.ownerReply')}
+                          </Text>
+                          <Text fontSize="sm" color={solvoColors.textMuted} whiteSpace="pre-line">
+                            {r.supplierResponse}
+                          </Text>
+                        </Box>
+                      )}
                     </Box>
                   ))}
                 </Flex>
@@ -271,7 +282,17 @@ export default function SupplierProfilePage() {
               <Text fontSize="sm" color={solvoColors.textSubtle} marginBottom="12px">
                 {t('profile.contactHint')}
               </Text>
-              <ContactLinks supplierId={s.supplierId} supplier={s} source="profile" emptyText={t('profile.noContact')} />
+              {isOwn ? (
+                // Your own page: no contact buttons (you'd only be contacting yourself).
+                <Notice>
+                  {t('profile.ownContactNote')}{' '}
+                  <Link href="/provider" style={{ fontWeight: 700, color: 'inherit' }}>
+                    {t('profile.editBusiness')}
+                  </Link>
+                </Notice>
+              ) : (
+                <ContactLinks supplierId={s.supplierId} supplier={s} source="profile" emptyText={t('profile.noContact')} />
+              )}
               <Box marginTop="18px" borderTop="1px solid" borderColor={solvoColors.border} paddingTop="14px">
                 {place && (
                   <Text fontSize="sm" color={solvoColors.textMuted}>

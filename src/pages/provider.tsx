@@ -13,11 +13,14 @@ import {
   useSaveMyServiceMutation,
   useSetMySupplierCategoriesMutation,
   useSetMySupplierSkillsMutation,
+  useRespondToReviewMutation,
   useSuggestMySupplierSkillsLazyQuery,
+  useSupplierReviewsQuery,
   useUpdateMySupplierMutation,
 } from '@generated';
 import AuthContext from '@/shared/contexts/auth.context';
 import { useI18n } from '@/shared/i18n';
+import { apiErrorMessage } from '@/shared/lib/api-errors';
 import { categoryName, formatPrice } from '@/shared/lib/supplier';
 
 const PROFILE_FIELDS = [
@@ -73,20 +76,32 @@ export default function MyBusinessPage() {
   const [saving, setSaving] = React.useState(false);
   const [savedAt, setSavedAt] = React.useState<number | null>(null);
   const [error, setError] = React.useState<string | null>(null);
+  const [info, setInfo] = React.useState<string | null>(null);
 
-  React.useEffect(() => {
-    if (!s) return;
-    setForm(Object.fromEntries(PROFILE_FIELDS.map((f) => [f, (s as any)[f] ?? ''])) as Record<ProfileField, string>);
-    setProvince(s.province ?? '');
-    setServes(s.serviceProvinces ?? []);
+  /** Fill the form from server data (first load, and again after every save). */
+  const hydrate = (sup: NonNullable<typeof s>) => {
+    setForm(Object.fromEntries(PROFILE_FIELDS.map((f) => [f, (sup as any)[f] ?? ''])) as Record<ProfileField, string>);
+    setProvince(sup.province ?? '');
+    setServes(sup.serviceProvinces ?? []);
     setCategoryIds(
-      [...(s.categories ?? [])]
+      [...(sup.categories ?? [])]
         .sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary))
         .map((c) => c.category?.categoryId)
         .filter((id): id is number => id != null),
     );
-    setSkillsState(s.skills ?? []);
+    setSkillsState(sup.skills ?? []);
+  };
+
+  React.useEffect(() => {
+    if (s) hydrate(s);
   }, [s?.supplierId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The "saved" confirmation fades after a few seconds.
+  React.useEffect(() => {
+    if (!savedAt) return;
+    const id = setTimeout(() => setSavedAt(null), 4000);
+    return () => clearTimeout(id);
+  }, [savedAt]);
 
   if (!isAuthenticated || !user) {
     return (
@@ -146,10 +161,13 @@ export default function MyBusinessPage() {
         await setCategories({ variables: { data: { categoryIds, primaryCategoryId: categoryIds[0] } } });
       }
       await setSkills({ variables: { skills } });
-      await refetch();
+      // Reload what the server stored (it normalizes provinces, skills, etc.)
+      // so the form shows exactly what was saved.
+      const fresh = await refetch();
+      if (fresh.data?.mySupplier) hydrate(fresh.data.mySupplier);
       setSavedAt(Date.now());
-    } catch (e: any) {
-      setError(e?.message ?? t('common.error'));
+    } catch (e: unknown) {
+      setError(apiErrorMessage(e, t));
     } finally {
       setSaving(false);
     }
@@ -183,6 +201,13 @@ export default function MyBusinessPage() {
       )}
       {(!province || !hasContact) && <Notice tone="error">{t('business.missingWarn')}</Notice>}
       {error && <Notice tone="error">{error}</Notice>}
+      {info && <Notice>{info}</Notice>}
+      {savedAt && (
+        // Fixed so it is seen from either Save button (top or bottom of the page).
+        <Box position="fixed" bottom="24px" right="24px" left={{ base: '24px', md: 'auto' }} zIndex={50} maxWidth="420px" role="status">
+          <Notice tone="success">{t('business.saveSuccess')}</Notice>
+        </Box>
+      )}
 
       {stats && (
         <Box display="grid" gridTemplateColumns={{ base: '1fr 1fr', md: 'repeat(4, 1fr)' }} gap="10px" marginBottom="20px">
@@ -253,11 +278,17 @@ export default function MyBusinessPage() {
                   disabled={suggestState.loading}
                   onClick={async () => {
                     setError(null);
-                    const res = await suggestSkills();
-                    if (res.error) setError(res.error.message);
+                    setInfo(null);
+                    // Send the form's unsaved text: the AI drafts from what is typed now.
+                    const res = await suggestSkills({
+                      variables: { draft: { companyName: form.companyName, tagline: form.tagline, description: form.description } },
+                    });
+                    if (res.error) return setError(apiErrorMessage(res.error, t));
                     const merged = [...skills];
                     for (const sk of res.data?.suggestMySupplierSkills ?? []) if (!merged.includes(sk) && merged.length < 20) merged.push(sk);
+                    const added = merged.length - skills.length;
                     setSkillsState(merged);
+                    setInfo(added > 0 ? t('business.skillsAdded', { n: added }) : t('business.noNewSkills'));
                   }}
                 >
                   {suggestState.loading ? t('business.suggesting') : t('business.suggest')}
@@ -368,6 +399,8 @@ export default function MyBusinessPage() {
         </Flex>
       </Box>
 
+      <ReviewRepliesCard supplierId={s.supplierId} />
+
       <Flex justify="flex-end" marginTop="20px">
         <Btn onClick={saveAll} disabled={saving}>
           {saving ? t('common.saving') : savedAt ? t('common.saved') : t('business.saveAll')}
@@ -396,11 +429,11 @@ function ServicesCard({
   onDelete,
 }: {
   services: ServiceRow[];
-  onSave: (data: { serviceId?: number; name: string; description?: string; priceFrom?: string; priceUnit?: string }) => Promise<void>;
+  onSave: (data: { serviceId?: number; name: string; description?: string; priceFrom?: string; priceUnit?: string; currency?: string }) => Promise<void>;
   onDelete: (serviceId: number) => Promise<void>;
 }) {
   const { t } = useI18n();
-  const empty = { name: '', description: '', priceFrom: '', priceUnit: '' };
+  const empty = { name: '', description: '', priceFrom: '', priceUnit: '', currency: 'CRC' };
   const [editing, setEditing] = React.useState<number | 'new' | null>(null);
   const [draft, setDraft] = React.useState(empty);
   const [busy, setBusy] = React.useState(false);
@@ -409,7 +442,19 @@ function ServicesCard({
   const start = (row?: ServiceRow) => {
     setError(null);
     setEditing(row ? row.serviceId : 'new');
-    setDraft(row ? { name: row.name, description: row.description ?? '', priceFrom: row.priceFrom ? String(Math.round(Number(row.priceFrom))) : '', priceUnit: row.priceUnit ?? '' } : empty);
+    setDraft(
+      row
+        ? {
+            name: row.name,
+            description: row.description ?? '',
+            // Keep decimals (it used to round 15000.50 to 15001).
+            priceFrom: row.priceFrom ? String(Number(row.priceFrom)) : '',
+            priceUnit: row.priceUnit ?? '',
+            // Sent back on save: the API does a full replace, so omitting it turned USD services into CRC.
+            currency: row.currency || 'CRC',
+          }
+        : empty,
+    );
   };
 
   const submit = async () => {
@@ -418,8 +463,8 @@ function ServicesCard({
     try {
       await onSave({ ...(editing !== 'new' && editing != null ? { serviceId: editing } : {}), ...draft });
       setEditing(null);
-    } catch (e: any) {
-      setError(e?.message ?? t('common.error'));
+    } catch (e: unknown) {
+      setError(apiErrorMessage(e, t));
     } finally {
       setBusy(false);
     }
@@ -429,8 +474,15 @@ function ServicesCard({
     <Box padding="12px" bg={solvoColors.bg} borderRadius="12px" marginBottom="10px">
       <TextField label={t('business.serviceName')} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} maxLength={120} />
       <TextAreaField label={t('business.serviceDescription')} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} maxLength={1000} style={{ minHeight: '64px' }} />
-      <Box display="grid" gridTemplateColumns="1fr 1fr" columnGap="10px">
-        <TextField label={t('business.priceFrom')} inputMode="numeric" value={draft.priceFrom} onChange={(e) => setDraft({ ...draft, priceFrom: e.target.value })} />
+      <Box display="grid" gridTemplateColumns={{ base: '1fr', sm: '1fr 1fr 1fr' }} columnGap="10px">
+        <TextField label={t('business.priceFrom')} inputMode="decimal" maxLength={16} value={draft.priceFrom} onChange={(e) => setDraft({ ...draft, priceFrom: e.target.value })} />
+        <Box marginBottom="14px">
+          <FieldLabel>{t('business.currency')}</FieldLabel>
+          <select value={draft.currency} onChange={(e) => setDraft({ ...draft, currency: e.target.value })} style={inputStyle}>
+            <option value="CRC">{t('business.currencyCRC')}</option>
+            <option value="USD">{t('business.currencyUSD')}</option>
+          </select>
+        </Box>
         <TextField label={t('business.priceUnit')} value={draft.priceUnit} onChange={(e) => setDraft({ ...draft, priceUnit: e.target.value })} maxLength={30} />
       </Box>
       {error && (
@@ -488,5 +540,91 @@ function ServicesCard({
         )}
       </Flex>
     </Card>
+  );
+}
+
+/** Reviews of the supplier's business, each with a public reply box. */
+function ReviewRepliesCard({ supplierId }: { supplierId: number }) {
+  const { t } = useI18n();
+  const { data, refetch } = useSupplierReviewsQuery({ variables: { supplierId }, fetchPolicy: 'cache-and-network' });
+  const reviews = data?.supplierReviews ?? [];
+
+  return (
+    <Box marginTop="16px">
+      <Card>
+        <SectionTitle>{t('business.reviewsTitle')}</SectionTitle>
+        <Text fontSize="sm" color={solvoColors.textSubtle} marginBottom="10px">
+          {t('business.reviewsHint')}
+        </Text>
+        {reviews.length === 0 ? (
+          <Text fontSize="sm" color={solvoColors.textSubtle}>
+            {t('business.reviewsEmpty')}
+          </Text>
+        ) : (
+          <Flex direction="column" gap="10px">
+            {reviews.map((r) => (
+              <ReviewReplyRow key={r.reviewId} review={r} onSaved={() => refetch()} />
+            ))}
+          </Flex>
+        )}
+      </Card>
+    </Box>
+  );
+}
+
+function ReviewReplyRow({
+  review,
+  onSaved,
+}: {
+  review: { reviewId: number; rating: number; text?: string | null; reviewerName: string; supplierResponse?: string | null };
+  onSaved: () => void;
+}) {
+  const { t } = useI18n();
+  const [respond, { loading }] = useRespondToReviewMutation();
+  const [text, setText] = React.useState(review.supplierResponse ?? '');
+  const [msg, setMsg] = React.useState<{ tone: 'error' | 'success'; text: string } | null>(null);
+
+  const save = async (value: string) => {
+    setMsg(null);
+    try {
+      await respond({ variables: { data: { reviewId: review.reviewId, text: value } } });
+      setText(value);
+      setMsg(value ? { tone: 'success', text: t('business.replySaved') } : null);
+      onSaved();
+    } catch (e: unknown) {
+      setMsg({ tone: 'error', text: apiErrorMessage(e, t) });
+    }
+  };
+
+  return (
+    <Box padding="12px" bg={solvoColors.bg} borderRadius="12px">
+      <Text fontWeight={600} fontSize="sm" color={solvoColors.text}>
+        {'★'.repeat(review.rating)}{'☆'.repeat(5 - review.rating)} · {review.reviewerName}
+      </Text>
+      {review.text && (
+        <Text fontSize="sm" color={solvoColors.textMuted} marginTop="4px" marginBottom="8px">
+          {review.text}
+        </Text>
+      )}
+      <TextAreaField
+        label=""
+        placeholder={t('business.replyPlaceholder')}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        maxLength={1000}
+        style={{ minHeight: '60px' }}
+      />
+      {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
+      <Flex gap="8px">
+        <Btn onClick={() => save(text.trim())} disabled={loading || !text.trim()}>
+          {review.supplierResponse ? t('business.replyUpdate') : t('business.replySave')}
+        </Btn>
+        {review.supplierResponse && (
+          <Btn variant="secondary" onClick={() => save('')} disabled={loading}>
+            {t('business.replyRemove')}
+          </Btn>
+        )}
+      </Flex>
+    </Box>
   );
 }

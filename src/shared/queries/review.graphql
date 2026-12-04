@@ -7,6 +7,9 @@ query supplierReviews($supplierId: Int!) {
     reviewerName
     createdAt
     isMine
+    supplierResponse
+    supplierRespondedAt
+    canRespond
   }
 }
 
@@ -18,9 +21,21 @@ mutation saveReview($data: ReviewInput!) {
     reviewerName
     createdAt
     isMine
+    supplierResponse
+    supplierRespondedAt
+    canRespond
   }
 }
 
 mutation deleteReview($reviewId: Int!) {
   deleteReview(reviewId: $reviewId)
+}
+
+mutation respondToReview($data: ReviewResponseInput!) {
+  respondToReview(data: $data) {
+    reviewId
+    supplierResponse
+    supplierRespondedAt
+    canRespond
+  }
 }
