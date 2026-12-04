@@ -5,5 +5,6 @@ import SupplierCard from './supplierCard/supplierCard.component';
 import ContactLinks from './contactLinks/contactLinks.component';
 import SocialAuthButtons from './socialAuthButtons/social-auth-buttons.component';
 import SupplierAvatar from './supplierAvatar/supplierAvatar.component';
+import ReviewReplyForm from './reviewReplyForm/reviewReplyForm.component';
 
-export { Logo, ColorModeToggle, AtmosphericGlow, SupplierCard, ContactLinks, SocialAuthButtons, SupplierAvatar };
+export { Logo, ColorModeToggle, AtmosphericGlow, SupplierCard, ContactLinks, SocialAuthButtons, SupplierAvatar, ReviewReplyForm };

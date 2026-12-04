@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { MapPin, ShieldCheck } from 'lucide-react';
 
-import { Box, Btn, Card, Chip, ContactLinks, Flex, Notice, SectionTitle, SolvoNavBar, StarInput, Stars, SupplierAvatar, Text, inputStyle } from '@components';
+import { Box, Btn, Card, Chip, ContactLinks, Flex, Notice, ReviewReplyForm, SectionTitle, SolvoNavBar, StarInput, Stars, SupplierAvatar, Text, inputStyle } from '@components';
 import { solvoColors, solvoFonts, solvoShadows } from '@constants';
 import { useDeleteReviewMutation, useSaveReviewMutation, useSupplierQuery, useSupplierReviewsQuery } from '@generated';
 import AuthContext from '@/shared/contexts/auth.context';
@@ -261,7 +261,12 @@ export default function SupplierProfilePage() {
                           {r.text}
                         </Text>
                       )}
-                      {r.supplierResponse && (
+                      {r.canRespond ? (
+                        // The owner viewing their own page replies right here.
+                        <Box marginTop="8px" marginLeft="12px">
+                          <ReviewReplyForm reviewId={r.reviewId} current={r.supplierResponse} onSaved={() => reviewsQuery.refetch()} />
+                        </Box>
+                      ) : r.supplierResponse && (
                         <Box marginTop="8px" marginLeft="12px" padding="8px 12px" borderLeft="3px solid" borderColor={solvoColors.brandBorder} bg={solvoColors.bg} borderRadius="0 10px 10px 0">
                           <Text fontSize="12px" fontWeight={700} color={solvoColors.brandText}>
                             {t('profile.ownerReply')}
