@@ -110,8 +110,8 @@ mutation setMySupplierSkills($skills: [String!]!) {
   setMySupplierSkills(skills: $skills)
 }
 
-query suggestMySupplierSkills($draft: SkillDraftInput) {
-  suggestMySupplierSkills(draft: $draft)
+query suggestMySupplierSkills($draft: SkillDraftInput, $language: String) {
+  suggestMySupplierSkills(draft: $draft, language: $language)
 }
 
 mutation saveMyService($data: ServiceInput!) {
