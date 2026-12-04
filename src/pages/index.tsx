@@ -401,6 +401,8 @@ export default function Home() {
             province: zone.mode === 'picked' ? zone.code : null,
             lat: zone.mode === 'device' && deviceLocation ? deviceLocation.lat : null,
             lng: zone.mode === 'device' && deviceLocation ? deviceLocation.lng : null,
+            // The API answers in this language (see dne-backend prompts.ts rule 1).
+            language: lang,
           },
           controller.signal,
         );
@@ -441,7 +443,7 @@ export default function Home() {
         setWaitingForAI(false);
       }
     },
-    [currentConvId, waitingForAI, zone, deviceLocation, t],
+    [currentConvId, waitingForAI, zone, deviceLocation, t, lang],
   );
 
   /**
