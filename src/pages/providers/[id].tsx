@@ -105,10 +105,12 @@ export default function SupplierProfilePage() {
                 <Text fontFamily={solvoFonts.display} fontSize={{ base: '28px', md: '36px' }} fontWeight={700} color={solvoColors.text} letterSpacing="-0.02em">
                   {s.companyName}
                 </Text>
-                {s.verified && (
+                {s.verified ? (
                   <Chip tone="brand">
                     <ShieldCheck size={13} /> {t('profile.verifiedBy')}
                   </Chip>
+                ) : (
+                  <Chip>{t('common.notVerified')}</Chip>
                 )}
                 {s.preferred && <Chip tone="accent">{t('common.preferred')}</Chip>}
               </Flex>

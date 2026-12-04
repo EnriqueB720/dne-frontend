@@ -49,10 +49,12 @@ const SupplierCard: React.FC<SupplierCardProps> = ({ supplier: s, index = 0, onC
               <Text fontFamily={solvoFonts.display} fontWeight={700} fontSize="16px" color={solvoColors.text}>
                 {s.companyName}
               </Text>
-              {s.verified && (
+              {s.verified ? (
                 <Box color={solvoColors.brand} title={t('common.verified')}>
                   <ShieldCheck size={16} />
                 </Box>
+              ) : (
+                <Chip>{t('common.notVerified')}</Chip>
               )}
               {s.preferred && <Chip tone="brand">{t('common.preferred')}</Chip>}
             </Flex>
