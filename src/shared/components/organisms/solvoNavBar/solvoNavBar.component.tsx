@@ -1,12 +1,13 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { LogOut, Menu, UserRound } from 'lucide-react';
+import { LogOut, Menu } from 'lucide-react';
 
 import { Box, Flex, Text } from '@atoms';
 import { solvoColors, solvoFonts } from '@constants';
 import ColorModeToggle from '../../molecules/colorModeToggle/colorModeToggle.component';
 import Logo from '../../molecules/logo/logo.component';
+import SupplierAvatar from '../../molecules/supplierAvatar/supplierAvatar.component';
 import AuthContext from '@/shared/contexts/auth.context';
 import { useI18n } from '@/shared/i18n';
 
@@ -128,9 +129,8 @@ const SolvoNavBar: React.FC<SolvoNavBarProps> = ({ onNewChat, onGoHome, hideLogo
           {isAuthenticated && user ? (
             <Flex align="center" gap="6px">
               <Link href="/profile" title={t('nav.account')} style={{ display: 'flex', alignItems: 'center', gap: '6px', textDecoration: 'none' }}>
-                <Flex width="34px" height="34px" borderRadius="full" bg={solvoColors.brandSoft} color={solvoColors.brandText} align="center" justify="center" fontWeight={700} fontSize="14px">
-                  {(user.name ?? '?').slice(0, 1).toUpperCase() || <UserRound size={16} />}
-                </Flex>
+                {/* Same GitHub-style identicon as suppliers, from the user's name. */}
+                <SupplierAvatar name={user.name || user.email || '?'} size={34} radius="9999px" />
               </Link>
               {/* Sign out lives in the bar (it used to be only on /profile). */}
               <button
