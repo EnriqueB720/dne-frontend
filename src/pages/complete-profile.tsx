@@ -8,6 +8,7 @@ import AccountTypePicker, { type AccountType } from '@/shared/components/molecul
 import AuthContext from '@/shared/contexts/auth.context';
 import { StorageService } from '@services';
 import { useI18n } from '@/shared/i18n';
+import { apiErrorMessage } from '@/shared/lib/api-errors';
 
 /** After Google/GitHub sign-up: pick customer or supplier and fill the gaps. */
 export default function CompleteProfilePage() {
@@ -49,7 +50,7 @@ export default function CompleteProfilePage() {
       await refreshUserToken();
       router.push(type === 'SUPPLIER' ? '/provider' : '/');
     } catch (err: any) {
-      setError(err?.message ?? t('common.error'));
+      setError(apiErrorMessage(err, t));
     } finally {
       setSubmitting(false);
     }

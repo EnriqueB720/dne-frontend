@@ -45,7 +45,7 @@ const AuthProvider: FC<AuthProviderProps> = ({ children }) => {
 
   }, []);
 
-  const login = useCallback(async ({ credentials }: AuthCredentials): Promise<boolean> => {
+  const login = useCallback(async ({ credentials }: AuthCredentials): Promise<{ ok: boolean; error?: unknown }> => {
     try {
       const { email, password } = credentials;
 
@@ -62,7 +62,7 @@ const AuthProvider: FC<AuthProviderProps> = ({ children }) => {
 
       if (error) {
         setIsLoading(false);
-        return false;
+        return { ok: false, error };
       }
 
 
@@ -77,11 +77,12 @@ const AuthProvider: FC<AuthProviderProps> = ({ children }) => {
       // device. Non-blocking — login succeeds even if this fails.
       mergeGuestData().catch(() => {});
 
-      return true;
+      setIsLoading(false);
+      return { ok: true };
 
     } catch (error: any) {
       setIsLoading(false);
-      return false;
+      return { ok: false, error };
     }
   }, [loginQuery, setIsLoading, setIsAuthenticated, setUser]);
 

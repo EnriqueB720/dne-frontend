@@ -5,7 +5,9 @@ import { ArrowRight, MapPin, ShieldCheck, Star } from 'lucide-react';
 import { Box, Flex, Text } from '@atoms';
 import { solvoColors, solvoFonts, solvoShadows } from '@constants';
 import { Chip } from '../../ui';
+import SupplierAvatar from '../supplierAvatar/supplierAvatar.component';
 import { useI18n } from '@/shared/i18n';
+import AuthContext from '@/shared/contexts/auth.context';
 import { categoryName, formatPrice, type ChatSupplier } from '@/shared/lib/supplier';
 
 export interface SupplierCardProps {
@@ -21,6 +23,9 @@ export interface SupplierCardProps {
  */
 const SupplierCard: React.FC<SupplierCardProps> = ({ supplier: s, index = 0, onContact, onViewProfile }) => {
   const { t, lang } = useI18n();
+  const { user } = React.useContext(AuthContext);
+  // A supplier seeing their own business: no "Contact" (you can't be your own lead).
+  const isOwn = user?.supplierId != null && user.supplierId === s.supplierId;
   const primary = s.categories?.[0];
   const firstPrice = s.services?.find((sv) => sv.priceFrom);
   const place = [s.city, s.provinceName].filter(Boolean).join(', ');
@@ -37,29 +42,19 @@ const SupplierCard: React.FC<SupplierCardProps> = ({ supplier: s, index = 0, onC
         style={s.preferred ? { boxShadow: solvoShadows.recommendedHalo } : undefined}
       >
         <Flex gap="14px" align="flex-start">
-          <Flex
-            width="44px"
-            height="44px"
-            borderRadius="12px"
-            bg={solvoColors.brandSoft}
-            color={solvoColors.brandText}
-            align="center"
-            justify="center"
-            fontSize="20px"
-            flexShrink={0}
-          >
-            {primary?.icon ?? s.companyName.slice(0, 1)}
-          </Flex>
+          <SupplierAvatar name={s.companyName} />
 
           <Box flex="1" minWidth={0}>
             <Flex align="center" gap="6px" wrap="wrap">
               <Text fontFamily={solvoFonts.display} fontWeight={700} fontSize="16px" color={solvoColors.text}>
                 {s.companyName}
               </Text>
-              {s.verified && (
+              {s.verified ? (
                 <Box color={solvoColors.brand} title={t('common.verified')}>
                   <ShieldCheck size={16} />
                 </Box>
+              ) : (
+                <Chip>{t('common.notVerified')}</Chip>
               )}
               {s.preferred && <Chip tone="brand">{t('common.preferred')}</Chip>}
             </Flex>
@@ -129,7 +124,8 @@ const SupplierCard: React.FC<SupplierCardProps> = ({ supplier: s, index = 0, onC
                     {t('card.profile')}
                   </button>
                 )}
-                {onContact && (
+                {isOwn && <Chip tone="brand">{t('card.yourBusiness')}</Chip>}
+                {onContact && !isOwn && (
                   <button
                     onClick={() => onContact(s)}
                     style={{

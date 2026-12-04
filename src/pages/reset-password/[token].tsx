@@ -7,6 +7,7 @@ import { solvoColors, solvoFonts } from '@constants';
 import { useResetPasswordMutation } from '@generated';
 import PasswordField from '@/shared/components/molecules/passwordField';
 import { useI18n } from '@/shared/i18n';
+import { apiErrorMessage } from '@/shared/lib/api-errors';
 
 export default function ResetPasswordPage() {
   const router = useRouter();
@@ -27,7 +28,7 @@ export default function ResetPasswordPage() {
       await resetPassword({ variables: { data: { token, newPassword: password } } });
       setDone(true);
     } catch (err: any) {
-      setError(err?.message ?? t('common.error'));
+      setError(apiErrorMessage(err, t));
     }
   };
 

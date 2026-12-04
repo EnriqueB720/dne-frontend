@@ -154,6 +154,7 @@ export type Category = {
 export type ChatTurnInput = {
   conversationId?: InputMaybe<Scalars['String']['input']>;
   deviceId?: InputMaybe<Scalars['String']['input']>;
+  language?: InputMaybe<Scalars['String']['input']>;
   lat?: InputMaybe<Scalars['Float']['input']>;
   lng?: InputMaybe<Scalars['Float']['input']>;
   message: Scalars['String']['input'];
@@ -247,6 +248,7 @@ export type Mutation = {
   mergeGuestContacts: Scalars['Int']['output'];
   requestPasswordReset: PasswordResetResult;
   resetPassword: PasswordResetResult;
+  respondToReview: ReviewView;
   saveMyService: Service;
   saveReview: ReviewView;
   setMySupplierCategories: Scalars['Boolean']['output'];
@@ -322,6 +324,11 @@ export type MutationRequestPasswordResetArgs = {
 
 export type MutationResetPasswordArgs = {
   data: ResetPasswordInput;
+};
+
+
+export type MutationRespondToReviewArgs = {
+  data: ReviewResponseInput;
 };
 
 
@@ -457,6 +464,11 @@ export type QuerySearchSuppliersArgs = {
 };
 
 
+export type QuerySuggestMySupplierSkillsArgs = {
+  draft?: InputMaybe<SkillDraftInput>;
+};
+
+
 export type QuerySupplierArgs = {
   supplierId: Scalars['Int']['input'];
 };
@@ -504,14 +516,22 @@ export type ReviewPrompt = {
   supplierId: Scalars['Int']['output'];
 };
 
+export type ReviewResponseInput = {
+  reviewId: Scalars['Int']['input'];
+  text: Scalars['String']['input'];
+};
+
 export type ReviewView = {
   __typename?: 'ReviewView';
+  canRespond: Scalars['Boolean']['output'];
   createdAt: Scalars['DateTime']['output'];
   isMine: Scalars['Boolean']['output'];
   rating: Scalars['Int']['output'];
   reviewId: Scalars['Int']['output'];
   reviewerName: Scalars['String']['output'];
   supplierId: Scalars['Int']['output'];
+  supplierRespondedAt?: Maybe<Scalars['DateTime']['output']>;
+  supplierResponse?: Maybe<Scalars['String']['output']>;
   text?: Maybe<Scalars['String']['output']>;
   updatedAt: Scalars['DateTime']['output'];
 };
@@ -562,6 +582,12 @@ export type SignUpInput = {
   profilePicture?: InputMaybe<Scalars['String']['input']>;
   province?: InputMaybe<Scalars['String']['input']>;
   role?: InputMaybe<Scalars['String']['input']>;
+};
+
+export type SkillDraftInput = {
+  companyName?: InputMaybe<Scalars['String']['input']>;
+  description?: InputMaybe<Scalars['String']['input']>;
+  tagline?: InputMaybe<Scalars['String']['input']>;
 };
 
 export type SocialLoginInput = {
@@ -834,14 +860,14 @@ export type SupplierReviewsQueryVariables = Exact<{
 }>;
 
 
-export type SupplierReviewsQuery = { __typename?: 'Query', supplierReviews: Array<{ __typename?: 'ReviewView', reviewId: number, supplierId: number, rating: number, text?: string | null, reviewerName: string, createdAt: any, isMine: boolean }> };
+export type SupplierReviewsQuery = { __typename?: 'Query', supplierReviews: Array<{ __typename?: 'ReviewView', reviewId: number, supplierId: number, rating: number, text?: string | null, reviewerName: string, createdAt: any, isMine: boolean, supplierResponse?: string | null, supplierRespondedAt?: any | null, canRespond: boolean }> };
 
 export type SaveReviewMutationVariables = Exact<{
   data: ReviewInput;
 }>;
 
 
-export type SaveReviewMutation = { __typename?: 'Mutation', saveReview: { __typename?: 'ReviewView', reviewId: number, rating: number, text?: string | null, reviewerName: string, createdAt: any, isMine: boolean } };
+export type SaveReviewMutation = { __typename?: 'Mutation', saveReview: { __typename?: 'ReviewView', reviewId: number, rating: number, text?: string | null, reviewerName: string, createdAt: any, isMine: boolean, supplierResponse?: string | null, supplierRespondedAt?: any | null, canRespond: boolean } };
 
 export type DeleteReviewMutationVariables = Exact<{
   reviewId: Scalars['Int']['input'];
@@ -849,6 +875,13 @@ export type DeleteReviewMutationVariables = Exact<{
 
 
 export type DeleteReviewMutation = { __typename?: 'Mutation', deleteReview: boolean };
+
+export type RespondToReviewMutationVariables = Exact<{
+  data: ReviewResponseInput;
+}>;
+
+
+export type RespondToReviewMutation = { __typename?: 'Mutation', respondToReview: { __typename?: 'ReviewView', reviewId: number, supplierResponse?: string | null, supplierRespondedAt?: any | null, canRespond: boolean } };
 
 export type SupplierCardFragment = { __typename?: 'Supplier', supplierId: number, companyName: string, tagline?: string | null, description?: string | null, skills?: Array<string> | null, city?: string | null, province?: string | null, provinceName?: string | null, serviceProvinces?: Array<string> | null, serviceProvinceNames: Array<string>, rating?: string | null, reviewCount?: number | null, verified: boolean, preferred: boolean, businessPhone?: string | null, businessPhoneAlt?: string | null, whatsappNumber?: string | null, businessEmail?: string | null, businessEmailAlt?: string | null, websiteUrl?: string | null, categories?: Array<{ __typename?: 'SupplierCategory', isPrimary: boolean, category?: { __typename?: 'Category', categoryId: number, slug: string, nameEs: string, nameEn: string, icon?: string | null } | null }> | null, services?: Array<{ __typename?: 'Service', serviceId: number, name: string, priceFrom?: string | null, priceUnit?: string | null, currency: string }> | null };
 
@@ -902,7 +935,9 @@ export type SetMySupplierSkillsMutationVariables = Exact<{
 
 export type SetMySupplierSkillsMutation = { __typename?: 'Mutation', setMySupplierSkills: Array<string> };
 
-export type SuggestMySupplierSkillsQueryVariables = Exact<{ [key: string]: never; }>;
+export type SuggestMySupplierSkillsQueryVariables = Exact<{
+  draft?: InputMaybe<SkillDraftInput>;
+}>;
 
 
 export type SuggestMySupplierSkillsQuery = { __typename?: 'Query', suggestMySupplierSkills: Array<string> };
@@ -1854,6 +1889,9 @@ export const SupplierReviewsDocument = gql`
     reviewerName
     createdAt
     isMine
+    supplierResponse
+    supplierRespondedAt
+    canRespond
   }
 }
     `;
@@ -1902,6 +1940,9 @@ export const SaveReviewDocument = gql`
     reviewerName
     createdAt
     isMine
+    supplierResponse
+    supplierRespondedAt
+    canRespond
   }
 }
     `;
@@ -1962,6 +2003,42 @@ export function useDeleteReviewMutation(baseOptions?: Apollo.MutationHookOptions
 export type DeleteReviewMutationHookResult = ReturnType<typeof useDeleteReviewMutation>;
 export type DeleteReviewMutationResult = Apollo.MutationResult<DeleteReviewMutation>;
 export type DeleteReviewMutationOptions = Apollo.BaseMutationOptions<DeleteReviewMutation, DeleteReviewMutationVariables>;
+export const RespondToReviewDocument = gql`
+    mutation respondToReview($data: ReviewResponseInput!) {
+  respondToReview(data: $data) {
+    reviewId
+    supplierResponse
+    supplierRespondedAt
+    canRespond
+  }
+}
+    `;
+export type RespondToReviewMutationFn = Apollo.MutationFunction<RespondToReviewMutation, RespondToReviewMutationVariables>;
+
+/**
+ * __useRespondToReviewMutation__
+ *
+ * To run a mutation, you first call `useRespondToReviewMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useRespondToReviewMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [respondToReviewMutation, { data, loading, error }] = useRespondToReviewMutation({
+ *   variables: {
+ *      data: // value for 'data'
+ *   },
+ * });
+ */
+export function useRespondToReviewMutation(baseOptions?: Apollo.MutationHookOptions<RespondToReviewMutation, RespondToReviewMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useMutation<RespondToReviewMutation, RespondToReviewMutationVariables>(RespondToReviewDocument, options);
+      }
+export type RespondToReviewMutationHookResult = ReturnType<typeof useRespondToReviewMutation>;
+export type RespondToReviewMutationResult = Apollo.MutationResult<RespondToReviewMutation>;
+export type RespondToReviewMutationOptions = Apollo.BaseMutationOptions<RespondToReviewMutation, RespondToReviewMutationVariables>;
 export const SearchSuppliersDocument = gql`
     query searchSuppliers($data: SupplierSearchInput!) {
   searchSuppliers(data: $data) {
@@ -2247,8 +2324,8 @@ export type SetMySupplierSkillsMutationHookResult = ReturnType<typeof useSetMySu
 export type SetMySupplierSkillsMutationResult = Apollo.MutationResult<SetMySupplierSkillsMutation>;
 export type SetMySupplierSkillsMutationOptions = Apollo.BaseMutationOptions<SetMySupplierSkillsMutation, SetMySupplierSkillsMutationVariables>;
 export const SuggestMySupplierSkillsDocument = gql`
-    query suggestMySupplierSkills {
-  suggestMySupplierSkills
+    query suggestMySupplierSkills($draft: SkillDraftInput) {
+  suggestMySupplierSkills(draft: $draft)
 }
     `;
 
@@ -2264,6 +2341,7 @@ export const SuggestMySupplierSkillsDocument = gql`
  * @example
  * const { data, loading, error } = useSuggestMySupplierSkillsQuery({
  *   variables: {
+ *      draft: // value for 'draft'
  *   },
  * });
  */

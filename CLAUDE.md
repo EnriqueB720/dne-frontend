@@ -15,6 +15,10 @@ reviews). Suppliers edit their page at `/provider`; admins use `/admin`.
 
 ## Rules that matter
 
+- **Never show raw API error text.** Use `apiErrorMessage(err, t)`
+  (`src/shared/lib/api-errors.ts`); each API error code has an `errors.CODE`
+  entry in both dictionaries. Forms use `noValidate` + JS checks so messages
+  follow the app's language, not the browser's. See `docs/qa/2026-12-03-qa-round-1.md`.
 - **Never show invented suppliers.** Cards come only from `searchSuppliers`;
   zero results → zero cards and an honest reply.
 - **No AI logic in the browser.** A chat turn is one `chatTurn` call
